@@ -1,0 +1,1286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#FF6B35">
+    <title>Kasi Bite Drop - Unified Platform</title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/howler/2.2.3/howler.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+        
+        :root {
+            --primary: #FF6B35;
+            --primary-dark: #E85A2B;
+            --success: #10B981;
+            --warning: #F59E0B;
+            --danger: #EF4444;
+            --info: #3B82F6;
+            --dark: #1F2937;
+            --light: #F3F4F6;
+            --gray: #6B7280;
+        }
+        
+        body {
+            font-family: 'Poppins', sans-serif;
+            background: #F3F4F6;
+            color: var(--dark);
+            overflow-x: hidden;
+        }
+        
+        @keyframes slideIn {
+            from { transform: translateX(100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+        
+        @keyframes slideUp {
+            from { transform: translateY(20px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+        
+        @keyframes pulse-ring {
+            0% { transform: scale(0.8); opacity: 0.5; }
+            100% { transform: scale(1.3); opacity: 0; }
+        }
+        
+        @keyframes bounce {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+        
+        .notification-toast {
+            animation: slideIn 0.3s ease-out;
+        }
+        
+        .pulse-ring {
+            position: absolute;
+            border-radius: 50%;
+            animation: pulse-ring 1.5s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+        }
+        
+        .order-card {
+            transition: all 0.3s ease;
+        }
+        
+        .order-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+        }
+        
+        /* Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1;
+        }
+        
+        ::-webkit-scrollbar-thumb {
+            background: var(--primary);
+            border-radius: 4px;
+        }
+        
+        @media (max-width: 768px) {
+            .desktop-only { display: none; }
+            .mobile-full { width: 100% !important; }
+        }
+        
+        @media (min-width: 769px) {
+            .mobile-only { display: none; }
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+    
+    <script type="text/babel">
+        const { useState, useEffect, useRef, useCallback, createContext, useContext } = React;
+        
+        // Global State Context for cross-app communication
+        const GlobalContext = createContext();
+        
+        // Sound effects
+        const sounds = {
+            newOrder: new Howl({
+                src: ['data:audio/wav;base64,UklGRnoGAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQoGAACBhYqFbF1fdJivrJBhNjVgodDbq2EcBj+a2/LDciUFLIHO8tiJNwgZaLvt559NEAxQp+PwtmMcBjiR1/LMeSwFJHfH8N2QQAoUXrTp66hVFApGn+DyvmwhBTGH0fPTgjMGHm7A7+OZSA0PVanu8LdnGgU1kNbxz4AzBB9uwfDhlEUPG2O+8+OZURE'],
+                volume: 0.8
+            }),
+            driverAlert: new Howl({
+                src: ['data:audio/wav;base64,UklGRnoGAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQoGAACBhYqFbF1fdJivrJBhNjVgodDbq2EcBj+a2/LDciUFLIHO8tiJNwgZaLvt559NEAxQp+PwtmMcBjiR1/LMeSwFJHfH8N2QQAoUXrTp66hVFApGn+DyvmwhBTGH0fPTgjMGHm7A7+OZSA0PVanu8LdnGgU1kNbxz4AzBB9uwfDhlEUPG2O+8+OZURE'],
+                volume: 0.6,
+                rate: 1.3
+            }),
+            customerConfirm: new Howl({
+                src: ['data:audio/wav;base64,UklGRnoGAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQoGAACBhYqFbF1fdJivrJBhNjVgodDbq2EcBj+a2/LDciUFLIHO8tiJNwgZaLvt559NEAxQp+PwtmMcBjiR1/LMeSwFJHfH8N2QQAoUXrTp66hVFApGn+DyvmwhBTGH0fPTgjMGHm7A7+OZSA0PVanu8LdnGgU1kNbxz4AzBB9uwfDhlEUPG2O+8+OZURE'],
+                volume: 0.4,
+                rate: 0.8
+            })
+        };
+        
+        // Icon Component
+        const Icon = ({ name, size = 24, color = "currentColor", className = "" }) => {
+            const iconRef = useRef(null);
+            useEffect(() => {
+                if (iconRef.current && lucide.icons[name]) {
+                    iconRef.current.innerHTML = '';
+                    const svg = lucide.createElement(lucide.icons[name]);
+                    svg.setAttribute('width', size);
+                    svg.setAttribute('height', size);
+                    svg.setAttribute('stroke', color);
+                    iconRef.current.appendChild(svg);
+                }
+            }, [name, size, color]);
+            return <span ref={iconRef} className={className} style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }} />;
+        };
+        
+        // Central Order Management System
+        class OrderManager {
+            constructor() {
+                this.orders = [];
+                this.listeners = [];
+                this.drivers = [];
+                this.kitchens = [];
+            }
+            
+            subscribe(callback) {
+                this.listeners.push(callback);
+                return () => {
+                    this.listeners = this.listeners.filter(cb => cb !== callback);
+                };
+            }
+            
+            notify() {
+                this.listeners.forEach(cb => cb(this.orders));
+            }
+            
+            placeOrder(orderData) {
+                const newOrder = {
+                    id: `KB${1000 + this.orders.length + 1}`,
+                    ...orderData,
+                    status: 'placed',
+                    timestamp: new Date().toISOString(),
+                    driverId: null,
+                    driverStatus: null,
+                    estimatedDelivery: null
+                };
+                this.orders = [newOrder, ...this.orders];
+                this.notify();
+                return newOrder;
+            }
+            
+            updateOrderStatus(orderId, status, additionalData = {}) {
+                this.orders = this.orders.map(order => {
+                    if (order.id === orderId) {
+                        return { ...order, status, ...additionalData };
+                    }
+                    return order;
+                });
+                this.notify();
+            }
+            
+            assignDriver(orderId, driverId) {
+                this.updateOrderStatus(orderId, 'driver_assigned', { driverId });
+            }
+            
+            updateDriverStatus(orderId, driverStatus) {
+                this.orders = this.orders.map(order => {
+                    if (order.id === orderId) {
+                        const status = driverStatus === 'delivered' ? 'delivered' : 
+                                      driverStatus === 'collected' ? 'out_for_delivery' : order.status;
+                        return { ...order, driverStatus, status };
+                    }
+                    return order;
+                });
+                this.notify();
+            }
+            
+            getOrdersByRestaurant(restaurantName) {
+                return this.orders.filter(o => o.restaurant === restaurantName);
+            }
+            
+            getAvailableOrdersForDrivers() {
+                return this.orders.filter(o => o.status === 'ready' && !o.driverId);
+            }
+            
+            getDriverOrders(driverId) {
+                return this.orders.filter(o => o.driverId === driverId);
+            }
+            
+            getCustomerOrders(customerPhone) {
+                return this.orders.filter(o => o.customerPhone === customerPhone);
+            }
+        }
+        
+        const orderManager = new OrderManager();
+        
+        // Global Provider
+        const GlobalProvider = ({ children }) => {
+            const [orders, setOrders] = useState([]);
+            const [notifications, setNotifications] = useState([]);
+            
+            useEffect(() => {
+                const unsubscribe = orderManager.subscribe((newOrders) => {
+                    setOrders(newOrders);
+                });
+                return unsubscribe;
+            }, []);
+            
+            const addNotification = (message, type = 'info') => {
+                const id = Date.now();
+                setNotifications(prev => [...prev, { id, message, type }]);
+                setTimeout(() => {
+                    setNotifications(prev => prev.filter(n => n.id !== id));
+                }, 5000);
+            };
+            
+            const placeOrder = (orderData) => {
+                const order = orderManager.placeOrder(orderData);
+                addNotification(`Order ${order.id} placed successfully!`, 'success');
+                sounds.customerConfirm.play();
+                return order;
+            };
+            
+            const updateOrderStatus = (orderId, status, data) => {
+                orderManager.updateOrderStatus(orderId, status, data);
+            };
+            
+            const assignDriver = (orderId, driverId) => {
+                orderManager.assignDriver(orderId, driverId);
+                addNotification(`Driver assigned to order ${orderId}`, 'info');
+            };
+            
+            const updateDriverStatus = (orderId, status) => {
+                orderManager.updateDriverStatus(orderId, status);
+            };
+            
+            return (
+                <GlobalContext.Provider value={{
+                    orders,
+                    notifications,
+                    addNotification,
+                    placeOrder,
+                    updateOrderStatus,
+                    assignDriver,
+                    updateDriverStatus,
+                    orderManager
+                }}>
+                    {children}
+                </GlobalContext.Provider>
+            );
+        };
+        
+        const useGlobal = () => useContext(GlobalContext);
+        
+        // Main App Router
+        const App = () => {
+            const [currentApp, setCurrentApp] = useState('selector'); // selector, customer, kitchen, driver
+            
+            return (
+                <GlobalProvider>
+                    {currentApp === 'selector' && <AppSelector setCurrentApp={setCurrentApp} />}
+                    {currentApp === 'customer' && <CustomerApp setCurrentApp={setCurrentApp} />}
+                    {currentApp === 'kitchen' && <KitchenApp setCurrentApp={setCurrentApp} />}
+                    {currentApp === 'driver' && <DriverApp setCurrentApp={setCurrentApp} />}
+                </GlobalProvider>
+            );
+        };
+        
+        // App Selector
+        const AppSelector = ({ setCurrentApp }) => {
+            return (
+                <div style={{
+                    minHeight: '100vh',
+                    background: 'linear-gradient(135deg, #1F2937 0%, #111827 100%)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    padding: '20px'
+                }}>
+                    <div style={{
+                        background: 'white',
+                        borderRadius: '24px',
+                        padding: '40px',
+                        maxWidth: '600px',
+                        width: '100%',
+                        boxShadow: '0 25px 50px rgba(0,0,0,0.25)'
+                    }}>
+                        <div style={{ textAlign: 'center', marginBottom: '40px' }}>
+                            <div style={{
+                                width: '100px',
+                                height: '100px',
+                                background: 'linear-gradient(135deg, #FF6B35 0%, #F7931E 100%)',
+                                borderRadius: '24px',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                margin: '0 auto 24px',
+                                boxShadow: '0 10px 30px rgba(255,107,53,0.3)'
+                            }}>
+                                <Icon name="bike" size={50} color="white" />
+                            </div>
+                            <h1 style={{ fontSize: '32px', fontWeight: '800', color: '#1F2937', marginBottom: '8px' }}>
+                                Kasi Bite Drop
+                            </h1>
+                            <p style={{ color: '#6B7280', fontSize: '16px' }}>Select your portal</p>
+                        </div>
+                        
+                        <div style={{ display: 'grid', gap: '16px' }}>
+                            <button
+                                onClick={() => setCurrentApp('customer')}
+                                style={{
+                                    padding: '24px',
+                                    background: 'linear-gradient(135deg, #FF6B35 0%, #F7931E 100%)',
+                                    color: 'white',
+                                    border: 'none',
+                                    borderRadius: '16px',
+                                    cursor: 'pointer',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    gap: '20px',
+                                    transition: 'transform 0.2s',
+                                    boxShadow: '0 4px 15px rgba(255,107,53,0.3)'
+                                }}
+                                onMouseEnter={(e) => e.currentTarget.style.transform = 'scale(1.02)'}
+                                onMouseLeave={(e) => e.currentTarget.style.transform = 'scale(1)'}
+                            >
+                                <div style={{
+                                    width: '60px',
+                                    height: '60px',
+                                    background: 'rgba(255,255,255,0.2)',
+                                    borderRadius: '12px',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center'
+                                }}>
+                                    <Icon name="smartphone" size={32} color="white" />
+                                </div>
+                                <div style={{ textAlign: 'left' }}>
+                                    <h3 style={{ fontSize: '20px', fontWeight: '700', marginBottom: '4px' }}>Customer App</h3>
+                                    <p style={{ fontSize: '14px', opacity: 0.9 }}>Order food from your favorite kasi spots</p>
+                                </div>
+                            </button>
+                            
+                            <button
+                                onClick={() => setCurrentApp('kitchen')}
+                                style={{
+                                    padding: '24px',
+                                    background: 'linear-gradient(135deg, #1F2937 0%, #374151 100%)',
+                                    color: 'white',
+                                    border: 'none',
+                                    borderRadius: '16px',
+                                    cursor: 'pointer',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    gap: '20px',
+                                    transition: 'transform 0.2s',
+                                    boxShadow: '0 4px 15px rgba(31,41,55,0.3)'
+                                }}
+                                onMouseEnter={(e) => e.currentTarget.style.transform = 'scale(1.02)'}
+                                onMouseLeave={(e) => e.currentTarget.style.transform = 'scale(1)'}
+                            >
+                                <div style={{
+                                    width: '60px',
+                                    height: '60px',
+                                    background: 'rgba(255,255,255,0.1)',
+                                    borderRadius: '12px',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center'
+                                }}>
+                                    <Icon name="chef-hat" size={32} color="white" />
+                                </div>
+                                <div style={{ textAlign: 'left' }}>
+                                    <h3 style={{ fontSize: '20px', fontWeight: '700', marginBottom: '4px' }}>Kitchen Dashboard</h3>
+                                    <p style={{ fontSize: '14px', opacity: 0.9 }}>Manage orders and prepare meals</p>
+                                </div>
+                            </button>
+                            
+                            <button
+                                onClick={() => setCurrentApp('driver')}
+                                style={{
+                                    padding: '24px',
+                                    background: 'linear-gradient(135deg, #10B981 0%, #059669 100%)',
+                                    color: 'white',
+                                    border: 'none',
+                                    borderRadius: '16px',
+                                    cursor: 'pointer',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    gap: '20px',
+                                    transition: 'transform 0.2s',
+                                    boxShadow: '0 4px 15px rgba(16,185,129,0.3)'
+                                }}
+                                onMouseEnter={(e) => e.currentTarget.style.transform = 'scale(1.02)'}
+                                onMouseLeave={(e) => e.currentTarget.style.transform = 'scale(1)'}
+                            >
+                                <div style={{
+                                    width: '60px',
+                                    height: '60px',
+                                    background: 'rgba(255,255,255,0.2)',
+                                    borderRadius: '12px',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center'
+                                }}>
+                                    <Icon name="navigation" size={32} color="white" />
+                                </div>
+                                <div style={{ textAlign: 'left' }}>
+                                    <h3 style={{ fontSize: '20px', fontWeight: '700', marginBottom: '4px' }}>Driver App</h3>
+                                    <p style={{ fontSize: '14px', opacity: 0.9 }}>Deliver orders and earn money</p>
+                                </div>
+                            </button>
+                        </div>
+                        
+                        <p style={{ textAlign: 'center', marginTop: '24px', color: '#9CA3AF', fontSize: '13px' }}>
+                            All apps communicate in real-time
+                        </p>
+                    </div>
+                </div>
+            );
+        };
+        
+        // Customer App (Ordering Interface)
+        const CustomerApp = ({ setCurrentApp }) => {
+            const { placeOrder, orders, addNotification } = useGlobal();
+            const [cart, setCart] = useState([]);
+            const [view, setView] = useState('restaurants'); // restaurants, cart, tracking
+            const [selectedRestaurant, setSelectedRestaurant] = useState(null);
+            const [customerPhone, setCustomerPhone] = useState('+27 82 123 4567');
+            
+            const restaurants = [
+                {
+                    id: 1,
+                    name: "Kasi Kota",
+                    cuisine: "Kota Specialist",
+                    rating: 4.9,
+                    time: "20-30 min",
+                    image: "https://www.sandwichtribunal.com/wp-content/uploads/2022/08/IMG_6502.jpg",
+                    menu: [
+                        { id: 1, name: "Full House Kota", price: 45, description: "Quarter loaf with everything" },
+                        { id: 2, name: "Sphatlo Special", price: 40, description: "Fresh kota with vienna & chips" },
+                        { id: 3, name: "Slap Chips", price: 25, description: "Vinegar-soaked fries" }
+                    ]
+                },
+                {
+                    id: 2,
+                    name: "Concept Corp Kitchen",
+                    cuisine: "Bunny Chow",
+                    rating: 4.7,
+                    time: "25-40 min",
+                    image: "https://africanbites.com/wp-content/uploads/2016/01/IMG_5295.jpg",
+                    menu: [
+                        { id: 4, name: "Lamb Bunny Chow", price: 85, description: "Spicy lamb curry in bread" },
+                        { id: 5, name: "Chicken Bunny Chow", price: 70, description: "Mild chicken curry" },
+                        { id: 6, name: "Chakalaka Side", price: 20, description: "Spicy vegetable relish" }
+                    ]
+                },
+                {
+                    id: 3,
+                    name: "Moisong",
+                    cuisine: "Shisa Nyama",
+                    rating: 4.8,
+                    time: "30-45 min",
+                    image: "https://finglobalwp.s3.ap-southeast-1.amazonaws.com/wp-content/uploads/2025/12/09090951/braai-shisa-nyama.jpg",
+                    menu: [
+                        { id: 7, name: "Shisa Nyama Platter", price: 150, description: "Mixed grill for 2" },
+                        { id: 8, name: "T-Bone Steak", price: 120, description: "300g flame-grilled" },
+                        { id: 9, name: "Pap & Chakalaka", price: 35, description: "Traditional sides" }
+                    ]
+                },
+                {
+                    id: 4,
+                    name: "Ma Lindas",
+                    cuisine: "Traditional",
+                    rating: 4.9,
+                    time: "15-25 min",
+                    image: "https://images.squarespace-cdn.com/content/v1/5984394de6f2e181003b0dab/1607603349325-UQR6GCOLXCIBKHAXPF89/Magwinya+Recipe.jpg",
+                    menu: [
+                        { id: 10, name: "Magwinya (4)", price: 30, description: "Fresh vetkoek" },
+                        { id: 11, name: "Vetkoek & Mince", price: 45, description: "Filled with curry mince" },
+                        { id: 12, name: "Vetkoek & Cheese", price: 35, description: "With melted cheese" }
+                    ]
+                }
+            ];
+            
+            const addToCart = (item, restaurant) => {
+                setCart(prev => {
+                    const existing = prev.find(i => i.id === item.id);
+                    if (existing) {
+                        return prev.map(i => i.id === item.id ? {...i, qty: i.qty + 1} : i);
+                    }
+                    return [...prev, {...item, qty: 1, restaurant: restaurant.name}];
+                });
+            };
+            
+            const removeFromCart = (itemId) => {
+                setCart(prev => prev.filter(i => i.id !== itemId));
+            };
+            
+            const updateQty = (itemId, delta) => {
+                setCart(prev => prev.map(item => {
+                    if (item.id === itemId) {
+                        const newQty = item.qty + delta;
+                        return newQty > 0 ? {...item, qty: newQty} : item;
+                    }
+                    return item;
+                }).filter(item => item.qty > 0));
+            };
+            
+            const cartTotal = cart.reduce((sum, item) => sum + (item.price * item.qty), 0);
+            const cartCount = cart.reduce((sum, item) => sum + item.qty, 0);
+            
+            const handlePlaceOrder = () => {
+                if (cart.length === 0) return;
+                
+                const restaurantName = cart[0].restaurant;
+                const orderData = {
+                    restaurant: restaurantName,
+                    customer: "Thabo M.",
+                    customerPhone: customerPhone,
+                    address: "123 Main Street, Orlando East, Soweto",
+                    items: cart.map(i => ({ name: i.name, qty: i.qty, price: i.price })),
+                    total: cartTotal + 25,
+                    notes: "Extra atchar please"
+                };
+                
+                placeOrder(orderData);
+                setCart([]);
+                setView('tracking');
+            };
+            
+            const myOrders = orders.filter(o => o.customerPhone === customerPhone);
+            const activeOrder = myOrders.find(o => !['delivered', 'cancelled'].includes(o.status));
+            
+            return (
+                <div style={{ minHeight: '100vh', background: '#F3F4F6', paddingBottom: '80px' }}>
+                    {/* Header */}
+                    <header style={{
+                        background: 'linear-gradient(135deg, #FF6B35 0%, #F7931E 100%)',
+                        color: 'white',
+                        padding: '16px 20px',
+                        position: 'sticky',
+                        top: 0,
+                        zIndex: 100
+                    }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', maxWidth: '1200px', margin: '0 auto' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                                <button onClick={() => setCurrentApp('selector')} style={{ background: 'none', border: 'none', color: 'white' }}>
+                                    <Icon name="arrow-left" size={24} />
+                                </button>
+                                <h1 style={{ fontSize: '20px', fontWeight: '800' }}>Kasi Bite Drop</h1>
+                            </div>
+                            
+                            <button 
+                                onClick={() => setView('cart')}
+                                style={{ position: 'relative', background: 'rgba(255,255,255,0.2)', border: 'none', borderRadius: '12px', padding: '10px', color: 'white', cursor: 'pointer' }}
+                            >
+                                <Icon name="shopping-bag" size={24} />
+                                {cartCount > 0 && (
+                                    <span style={{
+                                        position: 'absolute',
+                                        top: '-5px',
+                                        right: '-5px',
+                                        background: '#1F2937',
+                                        color: 'white',
+                                        borderRadius: '50%',
+                                        width: '22px',
+                                        height: '22px',
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        justifyContent: 'center',
+                                        fontSize: '12px',
+                                        fontWeight: '700'
+                                    }}>
+                                        {cartCount}
+                                    </span>
+                                )}
+                            </button>
+                        </div>
+                    </header>
+                    
+                    {/* Main Content */}
+                    <main style={{ maxWidth: '1200px', margin: '0 auto', padding: '20px' }}>
+                        {view === 'restaurants' && (
+                            <div>
+                                <h2 style={{ fontSize: '24px', fontWeight: '700', marginBottom: '20px', color: '#1F2937' }}>
+                                    Straight from 8601
+                                </h2>
+                                
+                                {activeOrder && (
+                                    <div 
+                                        onClick={() => setView('tracking')}
+                                        style={{
+                                            background: 'linear-gradient(135deg, #10B981 0%, #059669 100%)',
+                                            color: 'white',
+                                            padding: '20px',
+                                            borderRadius: '16px',
+                                            marginBottom: '24px',
+                                            cursor: 'pointer',
+                                            boxShadow: '0 4px 15px rgba(16,185,129,0.3)'
+                                        }}
+                                    >
+                                        <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+                                            <div style={{
+                                                width: '50px',
+                                                height: '50px',
+                                                background: 'rgba(255,255,255,0.2)',
+                                                borderRadius: '50%',
+                                                display: 'flex',
+                                                alignItems: 'center',
+                                                justifyContent: 'center'
+                                            }}>
+                                                <Icon name="bike" size={24} />
+                                            </div>
+                                            <div style={{ flex: 1 }}>
+                                                <h3 style={{ fontSize: '16px', fontWeight: '700', marginBottom: '4px' }}>
+                                                    Order {activeOrder.id} is {activeOrder.status.replace(/_/g, ' ')}
+                                                </h3>
+                                                <p style={{ fontSize: '14px', opacity: 0.9 }}>
+                                                    Tap to track your delivery
+                                                </p>
+                                            </div>
+                                            <Icon name="chevron-right" size={24} />
+                                        </div>
+                                    </div>
+                                )}
+                                
+                                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '20px' }}>
+                                    {restaurants.map(r => (
+                                        <div 
+                                            key={r.id}
+                                            onClick={() => { setSelectedRestaurant(r); setView('menu'); }}
+                                            style={{
+                                                background: 'white',
+                                                borderRadius: '16px',
+                                                overflow: 'hidden',
+                                                cursor: 'pointer',
+                                                boxShadow: '0 2px 8px rgba(0,0,0,0.08)'
+                                            }}
+                                        >
+                                            <img src={r.image} alt={r.name} style={{ width: '100%', height: '160px', objectFit: 'cover' }} />
+                                            <div style={{ padding: '16px' }}>
+                                                <h3 style={{ fontSize: '18px', fontWeight: '700', color: '#1F2937' }}>{r.name}</h3>
+                                                <p style={{ color: '#6B7280', fontSize: '14px', marginBottom: '8px' }}>{r.cuisine}</p>
+                                                <div style={{ display: 'flex', gap: '12px', fontSize: '13px', color: '#6B7280' }}>
+                                                    <span>★ {r.rating}</span>
+                                                    <span>•</span>
+                                                    <span>{r.time}</span>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+                        
+                        {view === 'menu' && selectedRestaurant && (
+                            <div>
+                                <button onClick={() => setView('restaurants')} style={{ marginBottom: '16px', background: 'none', border: 'none', display: 'flex', alignItems: 'center', gap: '8px', color: '#6B7280' }}>
+                                    <Icon name="arrow-left" size={18} /> Back
+                                </button>
+                                
+                                <h2 style={{ fontSize: '24px', fontWeight: '700', marginBottom: '20px' }}>{selectedRestaurant.name}</h2>
+                                
+                                <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                                    {selectedRestaurant.menu.map(item => (
+                                        <div key={item.id} style={{ background: 'white', padding: '16px', borderRadius: '12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                            <div>
+                                                <h4 style={{ fontWeight: '600', color: '#1F2937' }}>{item.name}</h4>
+                                                <p style={{ fontSize: '13px', color: '#6B7280' }}>{item.description}</p>
+                                                <p style={{ fontWeight: '700', color: '#FF6B35', marginTop: '4px' }}>R{item.price}</p>
+                                            </div>
+                                            <button 
+                                                onClick={() => addToCart(item, selectedRestaurant)}
+                                                style={{ background: '#FF6B35', color: 'white', border: 'none', padding: '10px 20px', borderRadius: '8px', cursor: 'pointer' }}
+                                            >
+                                                Add
+                                            </button>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+                        
+                        {view === 'cart' && (
+                            <div>
+                                <h2 style={{ fontSize: '24px', fontWeight: '700', marginBottom: '20px' }}>Your Cart</h2>
+                                
+                                {cart.length === 0 ? (
+                                    <div style={{ textAlign: 'center', padding: '40px', color: '#9CA3AF' }}>
+                                        <Icon name="shopping-bag" size={48} style={{ marginBottom: '16px' }} />
+                                        <p>Your cart is empty</p>
+                                        <button onClick={() => setView('restaurants')} style={{ marginTop: '16px', color: '#FF6B35', background: 'none', border: 'none', fontWeight: '600' }}>
+                                            Browse Restaurants
+                                        </button>
+                                    </div>
+                                ) : (
+                                    <div>
+                                        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginBottom: '20px' }}>
+                                            {cart.map(item => (
+                                                <div key={item.id} style={{ background: 'white', padding: '16px', borderRadius: '12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                                    <div>
+                                                        <h4 style={{ fontWeight: '600' }}>{item.name}</h4>
+                                                        <p style={{ color: '#6B7280', fontSize: '13px' }}>{item.restaurant}</p>
+                                                        <p style={{ fontWeight: '600', color: '#FF6B35' }}>R{item.price * item.qty}</p>
+                                                    </div>
+                                                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                                                        <button onClick={() => updateQty(item.id, -1)} style={{ width: '32px', height: '32px', borderRadius: '50%', border: '1px solid #E5E7EB', background: 'white' }}>-</button>
+                                                        <span style={{ fontWeight: '600' }}>{item.qty}</span>
+                                                        <button onClick={() => updateQty(item.id, 1)} style={{ width: '32px', height: '32px', borderRadius: '50%', border: 'none', background: '#FF6B35', color: 'white' }}>+</button>
+                                                    </div>
+                                                </div>
+                                            ))}
+                                        </div>
+                                        
+                                        <div style={{ background: 'white', padding: '20px', borderRadius: '12px', marginBottom: '20px' }}>
+                                            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
+                                                <span>Subtotal</span>
+                                                <span>R{cartTotal}</span>
+                                            </div>
+                                            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
+                                                <span>Delivery Fee</span>
+                                                <span>R25</span>
+                                            </div>
+                                            <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: '700', fontSize: '18px', borderTop: '1px solid #E5E7EB', paddingTop: '8px' }}>
+                                                <span>Total</span>
+                                                <span style={{ color: '#FF6B35' }}>R{cartTotal + 25}</span>
+                                            </div>
+                                        </div>
+                                        
+                                        <button 
+                                            onClick={handlePlaceOrder}
+                                            style={{
+                                                width: '100%',
+                                                padding: '16px',
+                                                background: '#FF6B35',
+                                                color: 'white',
+                                                border: 'none',
+                                                borderRadius: '12px',
+                                                fontSize: '18px',
+                                                fontWeight: '700',
+                                                cursor: 'pointer'
+                                            }}
+                                        >
+                                            Place Order • R{cartTotal + 25}
+                                        </button>
+                                    </div>
+                                )}
+                            </div>
+                        )}
+                        
+                        {view === 'tracking' && (
+                            <CustomerTracking order={activeOrder || myOrders[0]} onBack={() => setView('restaurants')} />
+                        )}
+                    </main>
+                    
+                    {/* Bottom Nav */}
+                    <nav style={{ position: 'fixed', bottom: 0, left: 0, right: 0, background: 'white', padding: '12px', display: 'flex', justifyContent: 'space-around', borderTop: '1px solid #E5E7EB' }}>
+                        <button onClick={() => setView('restaurants')} style={{ background: 'none', border: 'none', color: view === 'restaurants' ? '#FF6B35' : '#6B7280' }}>
+                            <Icon name="home" size={24} />
+                        </button>
+                        <button onClick={() => setView('cart')} style={{ background: 'none', border: 'none', color: view === 'cart' ? '#FF6B35' : '#6B7280' }}>
+                            <Icon name="shopping-bag" size={24} />
+                        </button>
+                        <button onClick={() => setView('tracking')} style={{ background: 'none', border: 'none', color: view === 'tracking' ? '#FF6B35' : '#6B7280' }}>
+                            <Icon name="map-pin" size={24} />
+                        </button>
+                    </nav>
+                </div>
+            );
+        };
+        
+        // Customer Tracking View
+        const CustomerTracking = ({ order, onBack }) => {
+            if (!order) return <div>No active orders</div>;
+            
+            const steps = [
+                { id: 'placed', label: 'Order Placed', icon: 'check-circle', completed: true },
+                { id: 'confirmed', label: 'Confirmed', icon: 'store', completed: ['confirmed', 'preparing', 'ready', 'driver_assigned', 'out_for_delivery', 'delivered'].includes(order.status) },
+                { id: 'preparing', label: 'Preparing', icon: 'chef-hat', completed: ['preparing', 'ready', 'driver_assigned', 'out_for_delivery', 'delivered'].includes(order.status) },
+                { id: 'ready', label: 'Ready', icon: 'package', completed: ['ready', 'driver_assigned', 'out_for_delivery', 'delivered'].includes(order.status) },
+                { id: 'out_for_delivery', label: 'On the Way', icon: 'bike', completed: ['out_for_delivery', 'delivered'].includes(order.status) },
+                { id: 'delivered', label: 'Delivered', icon: 'home', completed: order.status === 'delivered' }
+            ];
+            
+            const currentStep = steps.findIndex(s => !s.completed);
+            
+            return (
+                <div style={{ maxWidth: '600px', margin: '0 auto' }}>
+                    <button onClick={onBack} style={{ marginBottom: '20px', background: 'none', border: 'none', display: 'flex', alignItems: 'center', gap: '8px', color: '#6B7280' }}>
+                        <Icon name="arrow-left" size={18} /> Back
+                    </button>
+                    
+                    <div style={{ background: 'white', borderRadius: '16px', padding: '24px', marginBottom: '20px', textAlign: 'center' }}>
+                        <h2 style={{ fontSize: '20px', fontWeight: '700', marginBottom: '8px' }}>Order {order.id}</h2>
+                        <p style={{ color: '#6B7280' }}>{order.restaurant}</p>
+                        <div style={{ marginTop: '16px', padding: '12px', background: '#F3F4F6', borderRadius: '8px' }}>
+                            <span style={{ fontSize: '24px', fontWeight: '800', color: '#FF6B35' }}>R{order.total}</span>
+                        </div>
+                    </div>
+                    
+                    <div style={{ background: 'white', borderRadius: '16px', padding: '24px' }}>
+                        <h3 style={{ fontSize: '18px', fontWeight: '700', marginBottom: '24px' }}>Order Status</h3>
+                        
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0' }}>
+                            {steps.map((step, index) => {
+                                const isActive = index === currentStep;
+                                const isCompleted = step.completed;
+                                
+                                return (
+                                    <div key={step.id} style={{ display: 'flex', gap: '16px' }}>
+                                        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+                                            <div style={{
+                                                width: '40px',
+                                                height: '40px',
+                                                borderRadius: '50%',
+                                                background: isCompleted ? '#10B981' : isActive ? '#FF6B35' : '#E5E7EB',
+                                                color: isCompleted || isActive ? 'white' : '#9CA3AF',
+                                                display: 'flex',
+                                                alignItems: 'center',
+                                                justifyContent: 'center',
+                                                zIndex: 1
+                                            }}>
+                                                <Icon name={step.icon} size={20} />
+                                            </div>
+                                            {index < steps.length - 1 && (
+                                                <div style={{ width: '2px', flex: 1, background: isCompleted ? '#10B981' : '#E5E7EB', margin: '4px 0' }} />
+                                            )}
+                                        </div>
+                                        <div style={{ flex: 1, paddingBottom: index < steps.length - 1 ? '24px' : '0' }}>
+                                            <h4 style={{ fontSize: '16px', fontWeight: isActive ? '700' : '600', color: isActive ? '#FF6B35' : '#1F2937' }}>
+                                                {step.label}
+                                            </h4>
+                                            {isActive && (
+                                                <p style={{ fontSize: '14px', color: '#6B7280', marginTop: '4px' }}>
+                                                    {step.id === 'placed' && 'Waiting for restaurant confirmation...'}
+                                                    {step.id === 'confirmed' && 'Restaurant confirmed your order'}
+                                                    {step.id === 'preparing' && 'Chef is preparing your meal'}
+                                                    {step.id === 'ready' && 'Waiting for driver...'}
+                                                    {step.id === 'out_for_delivery' && 'Driver is on the way!'}
+                                                    {step.id === 'delivered' && 'Enjoy your meal!'}
+                                                </p>
+                                            )}
+                                        </div>
+                                    </div>
+                                );
+                            })}
+                        </div>
+                    </div>
+                    
+                    {order.driverId && (
+                        <div style={{ background: 'white', borderRadius: '16px', padding: '20px', marginTop: '20px', display: 'flex', alignItems: 'center', gap: '16px' }}>
+                            <div style={{ width: '50px', height: '50px', background: '#10B981', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', fontWeight: '700' }}>
+                                S
+                            </div>
+                            <div style={{ flex: 1 }}>
+                                <h4 style={{ fontWeight: '700' }}>Sipho M.</h4>
+                                <p style={{ fontSize: '13px', color: '#6B7280' }}>Your Driver • 4.9★</p>
+                            </div>
+                            <button style={{ width: '44px', height: '44px', borderRadius: '50%', border: '2px solid #10B981', background: 'white', color: '#10B981' }}>
+                                <Icon name="phone" size={20} />
+                            </button>
+                        </div>
+                    )}
+                </div>
+            );
+        };
+        
+        // Kitchen App
+        const KitchenApp = ({ setCurrentApp }) => {
+            const { orders, updateOrderStatus, addNotification } = useGlobal();
+            const [selectedRestaurant, setSelectedRestaurant] = useState('Kasi Kota');
+            const [activeTab, setActiveTab] = useState('new');
+            
+            const restaurants = ['Kasi Kota', 'Concept Corp Kitchen', 'Moisong', 'Ma Lindas'];
+            
+            const restaurantOrders = orders.filter(o => o.restaurant === selectedRestaurant);
+            
+            useEffect(() => {
+                const newOrders = restaurantOrders.filter(o => o.status === 'placed');
+                if (newOrders.length > 0) {
+                    sounds.newOrder.play();
+                    addNotification(`New order at ${selectedRestaurant}!`, 'order');
+                }
+            }, [orders, selectedRestaurant]);
+            
+            const handleAcceptOrder = (orderId) => {
+                updateOrderStatus(orderId, 'confirmed');
+                addNotification(`Order ${orderId} accepted`, 'success');
+            };
+            
+            const handleStartPreparing = (orderId) => {
+                updateOrderStatus(orderId, 'preparing');
+            };
+            
+            const handleReady = (orderId) => {
+                updateOrderStatus(orderId, 'ready');
+                addNotification(`Order ${orderId} ready for pickup!`, 'info');
+            };
+            
+            const filteredOrders = restaurantOrders.filter(o => {
+                if (activeTab === 'active') return ['confirmed', 'preparing'].includes(o.status);
+                if (activeTab === 'ready') return o.status === 'ready';
+                return o.status === activeTab || (activeTab === 'new' && o.status === 'placed');
+            });
+            
+            const stats = {
+                new: restaurantOrders.filter(o => o.status === 'placed').length,
+                preparing: restaurantOrders.filter(o => o.status === 'preparing').length,
+                ready: restaurantOrders.filter(o => o.status === 'ready').length
+            };
+            
+            return (
+                <div style={{ minHeight: '100vh', background: '#F3F4F6' }}>
+                    {/* Header */}
+                    <header style={{ background: '#1F2937', color: 'white', padding: '16px 24px' }}>
+                        <div style={{ maxWidth: '1400px', margin: '0 auto', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+                                <button onClick={() => setCurrentApp('selector')} style={{ background: 'none', border: 'none', color: 'white' }}>
+                                    <Icon name="arrow-left" size={24} />
+                                </button>
+                                <div>
+                                    <select 
+                                        value={selectedRestaurant} 
+                                        onChange={(e) => setSelectedRestaurant(e.target.value)}
+                                        style={{ background: 'transparent', color: 'white', border: 'none', fontSize: '20px', fontWeight: '700', outline: 'none' }}
+                                    >
+                                        {restaurants.map(r => <option key={r} value={r} style={{ color: '#1F2937' }}>{r}</option>)}
+                                    </select>
+                                    <p style={{ fontSize: '13px', opacity: 0.7 }}>Kitchen Dashboard</p>
+                                </div>
+                            </div>
+                            
+                            <div style={{ display: 'flex', gap: '16px' }}>
+                                <div style={{ textAlign: 'center', padding: '8px 16px', background: 'rgba(255,255,255,0.1)', borderRadius: '8px' }}>
+                                    <div style={{ fontSize: '20px', fontWeight: '800', color: '#EF4444' }}>{stats.new}</div>
+                                    <div style={{ fontSize: '11px' }}>New</div>
+                                </div>
+                                <div style={{ textAlign: 'center', padding: '8px 16px', background: 'rgba(255,255,255,0.1)', borderRadius: '8px' }}>
+                                    <div style={{ fontSize: '20px', fontWeight: '800', color: '#F59E0B' }}>{stats.preparing}</div>
+                                    <div style={{ fontSize: '11px' }}>Cooking</div>
+                                </div>
+                                <div style={{ textAlign: 'center', padding: '8px 16px', background: 'rgba(255,255,255,0.1)', borderRadius: '8px' }}>
+                                    <div style={{ fontSize: '20px', fontWeight: '800', color: '#10B981' }}>{stats.ready}</div>
+                                    <div style={{ fontSize: '11px' }}>Ready</div>
+                                </div>
+                            </div>
+                        </div>
+                    </header>
+                    
+                    {/* Main */}
+                    <main style={{ maxWidth: '1400px', margin: '0 auto', padding: '24px' }}>
+                        <div style={{ display: 'flex', gap: '8px', marginBottom: '24px' }}>
+                            {['new', 'active', 'ready', 'history'].map(tab => (
+                                <button
+                                    key={tab}
+                                    onClick={() => setActiveTab(tab)}
+                                    style={{
+                                        padding: '12px 24px',
+                                        borderRadius: '8px',
+                                        border: 'none',
+                                        background: activeTab === tab ? '#FF6B35' : 'white',
+                                        color: activeTab === tab ? 'white' : '#374151',
+                                        fontWeight: '600',
+                                        textTransform: 'capitalize',
+                                        cursor: 'pointer'
+                                    }}
+                                >
+                                    {tab}
+                                </button>
+                            ))}
+                        </div>
+                        
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(350px, 1fr))', gap: '20px' }}>
+                            {filteredOrders.map(order => (
+                                <div key={order.id} style={{ background: 'white', borderRadius: '16px', padding: '20px', boxShadow: '0 2px 8px rgba(0,0,0,0.08)', borderLeft: `4px solid ${order.status === 'placed' ? '#EF4444' : order.status === 'preparing' ? '#F59E0B' : '#10B981'}` }}>
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '16px' }}>
+                                        <div>
+                                            <h3 style={{ fontSize: '18px', fontWeight: '700' }}>#{order.id}</h3>
+                                            <p style={{ fontSize: '13px', color: '#6B7280' }}>{new Date(order.timestamp).toLocaleTimeString()}</p>
+                                        </div>
+                                        <span style={{ 
+                                            padding: '6px 12px', 
+                                            borderRadius: '20px', 
+                                            fontSize: '12px', 
+                                            fontWeight: '600',
+                                            background: order.status === 'placed' ? '#FEE2E2' : order.status === 'preparing' ? '#FEF3C7' : '#D1FAE5',
+                                            color: order.status === 'placed' ? '#DC2626' : order.status === 'preparing' ? '#D97706' : '#059669'
+                                        }}>
+                                            {order.status === 'placed' ? 'New Order' : order.status}
+                                        </span>
+                                    </div>
+                                    
+                                    <div style={{ marginBottom: '16px', padding: '12px', background: '#F9FAFB', borderRadius: '8px' }}>
+                                        {order.items.map((item, idx) => (
+                                            <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
+                                                <span>{item.qty}x {item.name}</span>
+                                                <span>R{item.price * item.qty}</span>
+                                            </div>
+                                        ))}
+                                    </div>
+                                    
+                                    <div style={{ fontSize: '13px', color: '#6B7280', marginBottom: '16px' }}>
+                                        <p><strong>{order.customer}</strong></p>
+                                        <p>{order.address}</p>
+                                        {order.notes && <p style={{ color: '#D97706', marginTop: '4px' }}>Note: {order.notes}</p>}
+                                    </div>
+                                    
+                                    {order.status === 'placed' && (
+                                        <button onClick={() => handleAcceptOrder(order.id)} style={{ width: '100%', padding: '12px', background: '#10B981', color: 'white', border: 'none', borderRadius: '8px', fontWeight: '700', cursor: 'pointer' }}>
+                                            Accept Order
+                                        </button>
+                                    )}
+                                    
+                                    {order.status === 'confirmed' && (
+                                        <button onClick={() => handleStartPreparing(order.id)} style={{ width: '100%', padding: '12px', background: '#F59E0B', color: 'white', border: 'none', borderRadius: '8px', fontWeight: '700', cursor: 'pointer' }}>
+                                            Start Preparing
+                                        </button>
+                                    )}
+                                    
+                                    {order.status === 'preparing' && (
+                                        <button onClick={() => handleReady(order.id)} style={{ width: '100%', padding: '12px', background: '#3B82F6', color: 'white', border: 'none', borderRadius: '8px', fontWeight: '700', cursor: 'pointer' }}>
+                                            Mark Ready for Pickup
+                                        </button>
+                                    )}
+                                    
+                                    {order.status === 'ready' && (
+                                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '12px', background: '#DBEAFE', borderRadius: '8px', color: '#1E40AF' }}>
+                                            <div className="pulse-ring" style={{ width: '20px', height: '20px', background: '#3B82F6' }}></div>
+                                            <Icon name="clock" size={16} />
+                                            Waiting for driver...
+                                        </div>
+                                    )}
+                                </div>
+                            ))}
+                            
+                            {filteredOrders.length === 0 && (
+                                <div style={{ gridColumn: '1 / -1', textAlign: 'center', padding: '60px', color: '#9CA3AF' }}>
+                                    <Icon name="inbox" size={48} style={{ marginBottom: '16px' }} />
+                                    <p>No orders in this section</p>
+                                </div>
+                            )}
+                        </div>
+                    </main>
+                </div>
+            );
+        };
+        
+        // Driver App
+        const DriverApp = ({ setCurrentApp }) => {
+            const { orders, assignDriver, updateDriverStatus, addNotification } = useGlobal();
+            const [driverStatus, setDriverStatus] = useState('offline');
+            const [activeOrder, setActiveOrder] = useState(null);
+            const driverId = 'D001'; // Simulated driver ID
+            
+            const availableOrders = orders.filter(o => o.status === 'ready' && !o.driverId);
+            const myDeliveries = orders.filter(o => o.driverId === driverId);
+            
+            useEffect(() => {
+                if (availableOrders.length > 0 && driverStatus === 'online' && !activeOrder) {
+                    sounds.driverAlert.play();
+                    addNotification('New delivery available!', 'info');
+                }
+            }, [availableOrders, driverStatus]);
+            
+            const acceptDelivery = (order) => {
+                assignDriver(order.id, driverId);
+                setActiveOrder({ ...order, driverStatus: 'heading_to_restaurant' });
+                setDriverStatus('busy');
+            };
+            
+            const updateStatus = (status) => {
+                if (!activeOrder) return;
+                updateDriverStatus(activeOrder.id, status);
+                setActiveOrder(prev => ({ ...prev, driverStatus: status }));
+                
+                if (status === 'delivered') {
+                    setTimeout(() => {
+                        setActiveOrder(null);
+                        setDriverStatus('online');
+                        addNotification('Delivery completed! +R35', 'success');
+                    }, 1000);
+                }
+            };
+            
+            return (
+                <div style={{ minHeight: '100vh', background: '#F3F4F6' }}>
+                    {/* Header */}
+                    <header style={{ background: 'linear-gradient(135deg, #10B981 0%, #059669 100%)', color: 'white', padding: '20px' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
+                            <button onClick={() => setCurrentApp('selector')} style={{ background: 'none', border: 'none', color: 'white' }}>
+                                <Icon name="arrow-left" size={24} />
+                            </button>
+                            <h1 style={{ fontSize: '20px', fontWeight: '800' }}>Driver App</h1>
+                            <div style={{ width: '40px' }}></div>
+                        </div>
+                        
+                        {!activeOrder && (
+                            <div style={{ display: 'flex', gap: '8px', background: 'rgba(255,255,255,0.1)', padding: '4px', borderRadius: '12px' }}>
+                                <button onClick={() => setDriverStatus('offline')} style={{ flex: 1, padding: '10px', borderRadius: '8px', border: 'none', background: driverStatus === 'offline' ? 'white' : 'transparent', color: driverStatus === 'offline' ? '#10B981' : 'white', fontWeight: '600' }}>
+                                    Offline
+                                </button>
+                                <button onClick={() => setDriverStatus('online')} style={{ flex: 1, padding: '10px', borderRadius: '8px', border: 'none', background: driverStatus === 'online' ? 'white' : 'transparent', color: driverStatus === 'online' ? '#10B981' : 'white', fontWeight: '600' }}>
+                                    Online
+                                </button>
+                            </div>
+                        )}
+                    </header>
+                    
+                    {/* Main */}
+                    <main style={{ padding: '16px' }}>
+                        {activeOrder ? (
+                            <div>
+                                <div style={{ background: 'white', borderRadius: '16px', padding: '20px', marginBottom: '16px' }}>
+                                    <h3 style={{ fontSize: '18px', fontWeight: '700', marginBottom: '16px' }}>Delivery Progress</h3>
+                                    
+                                    <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                                        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', opacity: activeOrder.driverStatus === 'heading_to_restaurant' ? 1 : 0.5 }}>
+                                            <div style={{ width: '40px', height: '40px', borderRadius: '50%', background: '#10B981', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                                                <Icon name="store" size={20} />
+                                            </div>
+                                            <div style={{ flex: 1 }}>
+                                                <p style={{ fontWeight: '600' }}>Pickup at {activeOrder.restaurant}</p>
+                                                <p style={{ fontSize: '13px', color: '#6B7280' }}>Collect order from counter</p>
+                                            </div>
+                                            {activeOrder.driverStatus === 'heading_to_restaurant' && (
+                                                <button onClick={() => updateStatus('at_restaurant')} style={{ padding: '8px 16px', background: '#10B981', color: 'white', border: 'none', borderRadius: '8px', fontSize: '13px', fontWeight: '600' }}>
+                                                    Arrived
+                                                </button>
+                                            )}
+                                        </div>
+                                        
+                                        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', opacity: ['at_restaurant', 'collected', 'heading_to_customer', 'delivered'].includes(activeOrder.driverStatus) ? 1 : 0.5 }}>
+                                            <div style={{ width: '40px', height: '40px', borderRadius: '50%', background: activeOrder.driverStatus === 'at_restaurant' ? '#F59E0B' : '#10B981', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                                                <Icon name="package" size={20} />
+                                            </div>
+                                            <div style={{ flex: 1 }}>
+                                                <p style={{ fontWeight: '600' }}>Collect Order</p>
+                                                <p style={{ fontSize: '13px', color: '#6B7280' }}>Verify items with staff</p>
+                                            </div>
+                                            {activeOrder.driverStatus === 'at_restaurant' && (
+                                                <button onClick={() => updateStatus('collected')} style={{ padding: '8px 16px', background: '#F59E0B', color: 'white', border: 'none', borderRadius: '8px', fontSize: '13px', fontWeight: '600' }}>
+                                                    Collected
+                                                </button>
+                                            )}
+                                        </div>
+                                        
+                                        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', opacity: ['collected', 'heading_to_customer', 'delivered'].includes(activeOrder.driverStatus) ? 1 : 0.5 }}>
+                                            <div style={{ width: '40px', height: '40px', borderRadius: '50%', background: activeOrder.driverStatus === 'collected' ? '#3B82F6' : '#10B981', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                                                <Icon name="navigation" size={20} />
+                                            </div>
+                                            <div style={{ flex: 1 }}>
+                                                <p style={{ fontWeight: '600' }}>Deliver to Customer</p>
+                                                <p style={{ fontSize: '13px', color: '#6B7280' }}>{activeOrder.address}</p>
+                                            </div>
+                                            {activeOrder.driverStatus === 'collected' && (
+                                                <button onClick={() => updateStatus('heading_to_customer')} style={{ padding: '8px 16px', background: '#3B82F6', color: 'white', border: 'none', borderRadius: '8px', fontSize: '13px', fontWeight: '600' }}>
+                                                    Start
+                                                </button>
+                                            )}
+                                        </div>
+                                        
+                                        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', opacity: ['heading_to_customer', 'delivered'].includes(activeOrder.driverStatus) ? 1 : 0.5 }}>
+                                            <div style={{ width: '40px', height: '40px', borderRadius: '50%', background: activeOrder.driverStatus === 'heading_to_customer' ? '#8B5CF6' : '#10B981', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                                                <Icon name="home" size={20} />
+                                            </div>
+                                            <div style={{ flex: 1 }}>
+                                                <p style={{ fontWeight: '600' }}>Complete Delivery</p>
+                                                <p style={{ fontSize: '13px', color: '#6B7280' }}>Hand over to {activeOrder.customer}</p>
+                                            </div>
+                                            {activeOrder.driverStatus === 'heading_to_customer' && (
+                                                <button onClick={() => updateStatus('delivered')} style={{ padding: '8px 16px', background: '#8B5CF6', color: 'white', border: 'none', borderRadius: '8px', fontSize: '13px', fontWeight: '600' }}>
+                                                    Delivered
+                                                </button>
+                                            )}
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                                <div style={{ background: 'white', borderRadius: '16px', padding: '20px' }}>
+                                    <h4 style={{ fontWeight: '700', marginBottom: '12px' }}>Order Details</h4>
+                                    <p style={{ fontSize: '14px', color: '#6B7280', marginBottom: '8px' }}>#{activeOrder.id}</p>
+                                    <div style={{ padding: '12px', background: '#F9FAFB', borderRadius: '8px', marginBottom: '12px' }}>
+                                        {activeOrder.items.map((item, idx) => (
+                                            <div key={idx} style={{ fontSize: '14px' }}>{item.qty}x {item.name}</div>
+                                        ))}
+                                    </div>
+                                    <p style={{ fontSize: '13px', color: '#6B7280' }}><strong>Customer:</strong> {activeOrder.customer}</p>
+                                    <p style={{ fontSize: '13px', color: '#6B7280' }}><strong>Phone:</strong> {activeOrder.phone}</p>
+                                </div>
+                            </div>
+                        ) : (
+                            <div>
+                                <h2 style={{ fontSize: '18px', fontWeight: '700', marginBottom: '16px' }}>
+                                    {driverStatus === 'online' ? 'Available Deliveries' : 'You are offline'}
+                                </h2>
+                                
+                                {driverStatus === 'online' && availableOrders.map(order => (
+                                    <div key={order.id} style={{ background: 'white', borderRadius: '16px', padding: '16px', marginBottom: '12px', boxShadow: '0 2px 8px rgba(0,0,0,0.08)' }}>
+                                        <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '12px' }}>
+                                            <div>
+                                                <h3 style={{ fontWeight: '700' }}>{order.restaurant}</h3>
+                                                <p style={{ fontSize: '13px', color: '#6B7280' }}>Order #{order.id}</p>
+                                            </div>
+                                            <span style={{ background: '#DBEAFE', color: '#1E40AF', padding: '4px 12px', borderRadius: '20px', fontSize: '12px', fontWeight: '600' }}>
+                                                R{Math.floor(order.total * 0.15 + 25)} est.
+                                            </span>
+                                        </div>
+                                        
+                                        <div style={{ display: 'flex', gap: '8px', fontSize: '13px', color: '#6B7280', marginBottom: '12px' }}>
+                                            <span>📍 {order.restaurant}</span>
+                                            <span>→</span>
+                                            <span>🏠 {order.address.split(',')[0]}</span>
+                                        </div>
+                                        
+                                        <button 
+                                            onClick={() => acceptDelivery(order)}
+                                            style={{ width: '100%', padding: '14px', background: '#10B981', color: 'white', border: 'none', borderRadius: '12px', fontWeight: '700', cursor: 'pointer' }}
+                                        >
+                                            Accept Delivery
+                                        </button>
+                                    </div>
+                                ))}
+                                
+                                {driverStatus === 'online' && availableOrders.length === 0 && (
+                                    <div style={{ textAlign: 'center', padding: '60px 20px', color: '#9CA3AF' }}>
+                                        <div style={{ position: 'relative', display: 'inline-block', marginBottom: '16px' }}>
+                                            <div className="pulse-ring" style={{ width: '60px', height: '60px', background: '#10B981' }}></div>
+                                            <div style={{ width: '60px', height: '60px', background: '#D1FAE5', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', position: 'relative' }}>
+                                                <Icon name="radio" size={28} color="#10B981" />
+                                            </div>
+                                        </div>
+                                        <p style={{ fontWeight: '600' }}>Waiting for orders...</p>
+                                    </div>
+                                )}
+                                
+                                {driverStatus === 'offline' && (
+                                    <div style={{ textAlign: 'center', padding: '60px 20px', color: '#9CA3AF' }}>
+                                        <Icon name="power" size={48} style={{ marginBottom: '16px' }} />
+                                        <p>Go online to start receiving deliveries</p>
+                                    </div>
+                                )}
+                            </div>
+                        )}
+                    </main>
+                </div>
+            );
+        };
+        
+        // Render
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
